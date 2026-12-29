@@ -1,10 +1,10 @@
 import { Lexicon, analyse, norm } from './match.js';
 import { judge, RULES, SCHOOLS, STATUS, SRC } from './rules.js';
-import { layout } from './layout.js';
+import { layout, unread } from './layout.js';
 import { PROVIDERS, research, testKey, toJpeg } from './ai.js';
-import { put, get, del, wipe, list, cfg, PACKS, have, fetchPacks, dropPack } from './store.js';
+import { put, get, del, wipe, list, cfg, PACKS, have, onPhone, fetchPacks, dropPack } from './store.js';
 
-const VERSION = '2';
+const VERSION = '3', NAME = 'Halabel', MARK = 'Ha<b>label</b>';
 const $ = (s, r = document) => r.querySelector(s), view = $('#view'), sheet = $('#sheet');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : '#'; } catch { return '#'; } };
@@ -40,8 +40,8 @@ let packs = new Set(), nav = 0, timer; // nav: the newest screen wins if two are
 async function home() {
   const me = ++nav;
   packs = await have().catch(() => new Set()); const shell = navigator.serviceWorker?.controller, all = packs.size === PACKS.length, past = await list().catch(() => []), waiting = past.filter(c => c.want && !c.ai);
-  if (me !== nav) return; document.title = 'Halal Label Check'; view.className = ''; strip('var(--teal)'); const ready = packs.has('latin') && shell;
-  view.innerHTML = `<header class="mast pad"><div class="row"><h1>Halal Label Check</h1><button class="gear" data-go="settings">Settings</button></div>
+  if (me !== nav) return; document.title = NAME; view.className = ''; strip('var(--teal)'); const ready = packs.has('latin') && shell;
+  view.innerHTML = `<header class="mast pad"><div class="row"><h1 class="mark">${MARK}</h1><button class="gear" data-go="settings">Settings</button></div>
     <p>Photograph the ingredient list. The app marks what matters and shows what each school says.</p>
     <div class="ready ${ready ? '' : 'no'}"><i></i><span>${ready ? (all ? 'Works without internet, all languages' : `Works without internet for ${and(PACKS.filter(p => packs.has(p.id)).map(p => p.name))}`) : 'Needs internet until you download the label readers'}</span></div></header>
     <div class="pad">${all ? '' : setupCard()}
@@ -56,8 +56,8 @@ async function home() {
 const left = () => PACKS.filter(p => !packs.has(p.id));
 const setupCard = () => { const l = left(), mb = Math.round(l.reduce((a, p) => a + p.mb, 0)); return `<section class="card" id="setup"><h3>${packs.size ? 'Add the remaining languages' : 'Get ready for the shop'}</h3><p>Download the label readers once and the app works with no signal. Use Wi-Fi: it is ${mb} MB.</p><div class="btns"><button class="btn main" id="getall">Download ${packs.size ? 'the rest' : 'all languages'}</button></div><div class="meter" hidden><i></i></div></section>`; };
 function bindSetup() {
-  const b = $('#getall'); if (!b) return; b.onclick = async () => {
-    b.disabled = true; b.textContent = 'Downloading'; const m = $('#setup .meter'); m.hidden = false;
+  const b = $('#getall'); if (!b) return; b.onclick = async () => { cfg.set('gone', []);
+    b.disabled = true; b.textContent = 'Downloading'; const m = $('#setup .meter'); m.hidden = false; cfg.set('gone', []);
     try { await fetchPacks(left().map(p => p.id), p => { m.firstChild.style.width = p * 100 + '%'; b.textContent = `Downloading ${Math.floor(p * 100)}%`; }); toast(navigator.serviceWorker?.controller ? 'Ready. The app now works without internet.' : 'Languages downloaded. Wait for the green dot.'); home(); }
     catch { b.disabled = false; b.textContent = 'Try the download again'; toast('The download stopped. Check your internet and try again. It continues where it left off.', 5000); }
   };
@@ -90,28 +90,34 @@ async function frame(file) {
   $('#back').onclick = () => { URL.revokeObjectURL(url); const a = append; append = null; a ? result(a) : home(); };
   $('#go').onclick = async () => {
     let w, h; const force = $('#script').value;
-    const c = cutout(); const data = c.getContext('2d').getImageData(0, 0, c.width, c.height); [w, h] = [c.width, c.height];
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .86)), th = document.createElement('canvas'); th.width = th.height = 108; const q = Math.min(w, h); th.getContext('2d').drawImage(c, (w - q) / 2, (h - q) / 2, q, q, 0, 0, 108, 108);
-    const thumb = th.toDataURL('image/jpeg', .7);
     const o = document.createElement('div'); o.className = 'working'; o.innerHTML = '<p>Finding the text</p><div class="meter"><i></i></div>'; stage.append(o); view.querySelectorAll('footer .btn, footer select').forEach(b => b.disabled = true);
     const say = { find: ['Finding the text', 0, .15], read: ['Reading the label', .15, .85], script: ['Trying other alphabets', .55, .8] };
     try {
-      packs = await have().catch(() => new Set()); const got = PACKS.filter(p => packs.has(p.id)).flatMap(p => p.packs), use = navigator.onLine ? PACKS.flatMap(p => p.packs) : got;
-      if (!use.includes('latin') && !use.length) throw new Error('reader-missing');
-      if (force && !use.includes(force)) throw new Error('reader-missing');
-      const r = await run('read', { image: { data: data.data, width: w, height: h }, packs: use, force, limit: 1600 }, p => { const [t, a, b] = say[p.stage] || say.read; o.firstChild.textContent = t; $('.meter i', o).style.width = (a + (b - a) * p.p) * 100 + '%'; }, [data.data.buffer]);
-      const L0 = r.lines; URL.revokeObjectURL(url); clearTimeout(timer); r.heap > 330 ? rest() : timer = setTimeout(rest, 60000);
-      for (const l of r.lines) l.edge = Math.abs(l.ang) < .5 && (l.cx + l.w / 2 > w - .3 * l.h || l.cx - l.w / 2 < .3 * l.h);
-      const L = layout(L0); im.src = ''; for (const k of [base, cv, c, th]) k.width = k.height = 0;
-      if (append) { const rec = append; append = null; const off = rec.text.length + 2; rec.text += '\n\n' + L.text; rec.spans = (rec.spans || []).concat(L.spans.map(([a, b, c, e]) => [a + off, b + off, c, e])); rec.sure = false; rec.ai = null; return save(rec); }
-      const rec = { id: crypto.randomUUID?.() || String(Date.now()), at: Date.now(), photo: blob, thumb, text: L.text, conf: L.conf, veg: false, spans: L.spans };
+      const got = await onPhone().catch(() => []), every = PACKS.flatMap(p => p.packs), use = navigator.onLine ? every : got, gone = cfg.get('gone', []), once = PACKS.filter(p => gone.includes(p.id)).flatMap(p => p.packs), lex = await lexP;
+      if (!use.length || (force && !use.includes(force))) throw new Error('reader-missing');
+      let c, r, L, lost;
+      for (let go = 0; ; go++) {
+        c = cutout(); [w, h] = [c.width, c.height]; const data = c.getContext('2d').getImageData(0, 0, w, h);
+        r = await run('read', { image: { data: data.data, width: w, height: h }, packs: use, once, force, limit: 1600 }, p => { const [t, a, b] = say[p.stage] || say.read; o.firstChild.textContent = go ? 'Looking a little wider' : t; $('.meter i', o).style.width = (a + (b - a) * p.p) * 100 + '%'; }, [data.data.buffer]);
+        for (const l of r.lines) l.edge = !!l.off;
+        L = layout(r.lines, r.lost); const a = analyse(L.text, lex); lost = unread(L, a.inList);
+        // the frame cuts through words that the photo still holds: take in a little more and read again
+        const off = L.boxes.filter((l, i) => l.off && a.inList(L.spans[i][0], L.spans[i][1])), left = box.l > 0 && off.some(l => l.off & 1), right = box.r < 1 && off.some(l => l.off & 2);
+        if (go > 1 || !(left || right)) break; if (left) box.l = Math.max(0, box.l - .06); if (right) box.r = Math.min(1, box.r + .06); place();
+      }
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .86)), th = document.createElement('canvas'); th.width = th.height = 108; const q = Math.min(w, h); th.getContext('2d').drawImage(c, (w - q) / 2, (h - q) / 2, q, q, 0, 0, 108, 108);
+      const thumb = th.toDataURL('image/jpeg', .7), lack = r.weak && !force ? PACKS.filter(p => p.packs.some(n => !use.includes(n))).map(p => p.id) : [];
+      URL.revokeObjectURL(url); clearTimeout(timer); r.heap > 330 ? rest() : timer = setTimeout(rest, 60000);
+      im.src = ''; for (const k of [base, cv, c, th]) k.width = k.height = 0;
+      if (append) { const rec = append; append = null; const off = rec.text.length + 2; rec.text += '\n\n' + L.text; rec.spans = (rec.spans || []).concat(L.spans.map(([a, b, c, e]) => [a + off, b + off, c, e])); rec.sure = false; rec.ai = null; rec.lost = (rec.lost || 0) + lost; rec.lack = lack; return save(rec); }
+      const rec = { id: crypto.randomUUID?.() || String(Date.now()), at: Date.now(), photo: blob, thumb, text: L.text, conf: L.conf, veg: false, spans: L.spans, lost, lack };
       if (!L.text.trim()) { rec.conf = 0; } save(rec);
     } catch (err) { o.remove(); view.querySelectorAll('footer .btn, footer select').forEach(b => b.disabled = false); toast(/reader-missing|Failed|fetch|Load/i.test(err.message) ? 'The reader for this alphabet is not on your phone yet. Connect to the internet and download it in Settings.' : 'The label could not be read. Try a closer, sharper photo.', 6000); }
   };
 }
 function typed(text, rec) {
   ++nav;   view.className = ''; strip('var(--teal)'); view.innerHTML = `<div class="pad" style="padding-top:calc(16px + env(safe-area-inset-top))"><button class="link" id="b">Back</button><section class="block" style="margin-top:4px"><h2>${rec ? 'Fix the text' : 'Type or paste ingredients'}</h2><p class="lead">${rec ? 'Correct any word that differs from the pack.' : 'Any language works. You can also touch and hold the box, then choose Scan Text to use the iPhone’s own reader.'}</p></section><textarea id="t" dir="auto" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Ingredients">${esc(text)}</textarea><div class="btns"><button class="btn main wide" id="c">Check these ingredients</button></div></div>`;
-  $('#b').onclick = () => rec ? result(rec) : home(); $('#c').onclick = () => { const t = $('#t').value.trim(); if (!t) return toast('Type at least one ingredient first.'); const r = rec || { id: crypto.randomUUID?.() || String(Date.now()), at: Date.now(), veg: false }; r.text = t; r.conf = 1; r.spans = null; r.sure = true; r.ai = null; save(r); }; scrollTo(0, 0);
+  $('#b').onclick = () => rec ? result(rec) : home(); $('#c').onclick = () => { const t = $('#t').value.trim(); if (!t) return toast('Type at least one ingredient first.'); const r = rec || { id: crypto.randomUUID?.() || String(Date.now()), at: Date.now(), veg: false }; r.text = t; r.conf = 1; r.spans = null; r.lost = 0; r.lack = []; r.sure = true; r.ai = null; save(r); }; scrollTo(0, 0);
 }
 
 // ------------------------------------------------------------------ the answer
@@ -119,8 +125,8 @@ async function assess(rec) {
   const lex = await lexP, a = analyse(rec.text || '', lex), fine = new Set(cfg.get('fine', []));
   a.strange = a.strange.filter(([x, y]) => !fine.has(norm(a.text.slice(x, y))));
   // only the ingredient list has to be sharp and complete, not the rest of the pack
-  let conf = 1, cut = false; if (rec.spans?.length && !rec.sure) { const l = rec.spans.filter(([x, y]) => a.inList(x, y)); const n = l.reduce((t, x) => t + x[1] - x[0], 0); conf = l.reduce((t, x) => t + x[2] / 100 * (x[1] - x[0]), 0) / Math.max(1, n); const e = l.filter(x => x[3]).length; cut = e >= 2 && e >= l.length * .25; }
-  a.cut = cut; a.blurry = conf < .8; const j = judge(a, { vegMark: rec.veg, conf, cut, mine: mine() });
+  let conf = 1, cut = false; if (rec.spans?.length && !rec.sure) { const l = rec.spans.filter(([x, y]) => a.inList(x, y)); const n = l.reduce((t, x) => t + x[1] - x[0], 0); conf = l.reduce((t, x) => t + x[2] / 100 * (x[1] - x[0]), 0) / Math.max(1, n); const e = l.filter(x => x[3]).length; cut = e >= (l.length > 3 ? 2 : 1) && e >= l.length * .25; }
+  a.cut = cut; a.blurry = conf < .8; a.lost = rec.sure ? 0 : rec.lost || 0; if (rec.sure) a.nolist = false; const j = judge(a, { vegMark: rec.veg, conf, cut, lost: a.lost, sure: rec.sure, mine: mine() });
   // the online reader may have read words the phone missed
   let v = j.verdict, after = ''; const ai = rec.ai; let j2 = null;
   if (ai) {
@@ -139,10 +145,13 @@ const titleOf = (s, rec) => { const f = s.j.found[0]; return f ? cap(f.items[0].
 function sentence(s, rec) {
   const { j, v, a } = s, q = l => and(l.slice(0, 3).map(x => `“${x}”`)), raws = f => [...new Set(f.items.map(i => i.raw.trim()))];
   if (rec.ai?.summary && s.after && !/did not confirm|stays the same|stays open/.test(s.after)) return rec.ai.summary;
+  if (v === 'unsure' && rec.lack?.length && !rec.sure) return `Part of the text may be in an alphabet that is not on this phone yet (${PACKS.filter(p => rec.lack.includes(p.id)).map(p => p.name).join('; ')}). Connect to the internet, then read this photo again.`;
   if (!rec.text?.trim()) return 'No text was found in this photo. Get closer, hold still, and fill the frame with the ingredient list.';
   if (v === 'haram' && j.abs.length) return `Contains ${q(j.abs.flatMap(raws))}: ${and([...new Set(j.abs.map(f => f.rule.title.toLowerCase()))])}.`;
   if (v === 'clear') return mine() ? `Nothing in the list is a problem in the ${mineName()} view. Compare the text below with the pack.` : 'Every ingredient found is allowed or usually allowed in all seven views. Compare the text below with the pack.';
   if (v === 'unsure' && a.cut) return 'Some lines of the list run off the edge of the photo, so words may be missing.';
+  if (v === 'unsure' && a.lost) return `${a.lost === 1 ? 'One line' : a.lost + ' lines'} next to the list could not be read, so something may be missing. Flatten the pack, avoid glare and move closer.`;
+  if (v === 'unsure' && !rec.sure && (a.nolist || (!a.header && a.count >= 3 && !a.strange.length && !a.cut && !a.blurry))) return 'The app could not see where the ingredient list starts. Take the photo again with the word “Ingredients” in it.';
   if (v === 'unsure' && a.count >= 3 && a.strange.length) return `Nothing recognised so far is a problem, but these words are not in the app’s list: ${q(a.strange.map(([x, y]) => a.text.slice(x, y).replace(/\s+/g, ' ')))}${a.strange.length > 3 ? ` and ${a.strange.length - 3} more` : ''}.`;
   if (v === 'unsure') return a.count < 3 ? 'Too few ingredients could be read. Move closer, so the list fills most of the photo.' : a.blurry ? 'The list was hard to read, so words may be wrong.' : 'Part of the list could not be understood. The unclear words are underlined below.';
   const top = j.found.filter(f => f.rank >= 3), names = top.map(f => raws(f)[0]);
@@ -160,10 +169,11 @@ function marked(s) {
 }
 const srcLinks = ids => ids.map(i => `<a href="${esc(safeUrl(SRC[i][1]))}" target="_blank" rel="noopener">${esc(SRC[i][0])}</a>`).join('<br>');
 const ruleTable = by => `<table class="tab">${SCHOOLS.map(([k, n]) => { const [st, tx, ids] = by[k]; return `<tr><th scope="row">${n}</th><td><b class="t-${tone(st)}">${STATUS[st][1]}</b><span>${esc(tx)}</span>${ids.length ? '<br>' + srcLinks(ids) : ''}</td></tr>`; }).join('')}</table>`;
-function settle(a) {
+function settle(a, rec) {
+  if (rec.lack?.length && !rec.sure && rec.photo) return `<section class="card"><h3>Read it again with every alphabet</h3><p>You need internet for this once. The app then keeps the missing reader on your phone.</p><div class="btns"><button class="btn main" id="reread">Read this photo again</button></div></section>`;
   const words = [...new Map(a.strange.map(([x, y]) => { const w = a.text.slice(x, y).replace(/\s+/g, ' '); return [norm(w), w]; }))].slice(0, 8);
-  if (words.length && !a.cut && !a.blurry) return `<section class="card"><h3>Do you know ${words.length > 1 ? 'these words' : 'this word'}?</h3><p>Compare with the pack. If the word is harmless, mark it and the app remembers it. If it was misread, fix the text.</p><ul class="packs">${words.map(([k, w]) => `<li><b dir="auto">${esc(w)}</b><button class="btn" data-fine="${esc(k)}">It is fine</button></li>`).join('')}</ul></section>`;
-  if (a.count >= 3) return `<section class="card"><h3>Is the list complete?</h3><p>${a.cut ? 'The photo cuts off part of it. Take a wider photo, or compare the text below with the pack and confirm it.' : 'Compare the text below with the pack. If every ingredient is there and correct, confirm it.'}</p><div class="btns"><button class="btn main" id="sure">The text is complete</button><button class="btn quiet" id="fix2">Fix the text</button></div></section>`;
+  if (words.length && !a.cut && !a.blurry && !a.lost && !a.nolist) return `<section class="card"><h3>Do you know ${words.length > 1 ? 'these words' : 'this word'}?</h3><p>Compare with the pack. If the word is harmless, mark it and the app remembers it. If it was misread, fix the text.</p><ul class="packs">${words.map(([k, w]) => `<li><b dir="auto">${esc(w)}</b><button class="btn" data-fine="${esc(k)}">It is fine</button></li>`).join('')}</ul></section>`;
+  if (a.count >= 3) return `<section class="card"><h3>Is the list complete?</h3><p>${a.lost ? 'Some lines could not be read. Take another photo, or compare the text below with the pack, add what is missing and confirm it.' : a.cut ? 'The photo cuts off part of it. Take a wider photo, or compare the text below with the pack and confirm it.' : 'Compare the text below with the pack. If every ingredient is there and correct, confirm it.'}</p><div class="btns"><button class="btn main" id="sure">The text is complete</button><button class="btn quiet" id="fix2">Fix the text</button></div></section>`;
   return '';
 }
 let abort, here = null;
@@ -174,10 +184,10 @@ async function result(rec, s) {
   const online = `<section class="block" id="online"><h2>Online search</h2>${onlinePart(rec, key)}</section>`;
   view.innerHTML = `<header class="verdict v-${v} pad"><button class="link" id="b">Back</button><div class="word">${icon(v)}<h1>${WORD[v]}</h1></div><p>${esc(sentence(s, rec))}</p>${after ? `<p class="after">${esc(after)}</p>` : ''}${mine() && !j.abs.length && !ai ? `<p class="after">Shown for ${esc(mineName())}. Other schools are below.</p>` : ''}</header>
   <div class="pad">
-  ${v === 'unsure' && rec.text?.trim() ? settle(a) : ''}
+  ${v === 'unsure' && (rec.text?.trim() || rec.lack?.length) ? settle(a, rec) : ''}
   ${ai ? online : ''}
   ${j.found.length ? `<section class="block"><h2>${ai ? 'From the label alone' : 'What decides it'}</h2><ul class="found">${j.found.map(f => { const [w, t] = badge(f), raws = [...new Set(f.items.map(i => i.raw.trim()))]; return `<li><details><summary><h3>${esc(f.rule.title)}</h3><span class="st t-${f.abs ? 'haram' : t}">${f.abs ? 'Haram' : w}</span><p>On the label: ${raws.slice(0, 5).map(r => `<mark class="k-${f.abs ? 'haram' : f.rank >= 6 ? 'haram' : f.rank >= 3 ? 'doubt' : 'clear'}">${esc(r)}</mark>`).join(' ')}${f.items[0].like ? ` looks like “${esc(f.items[0].like)}”` : ''}</p><span class="more">What each school says</span></summary><div class="why"><p>${esc(f.rule.why)}</p>${ruleTable(f.by)}</div></details></li>`; }).join('')}</ul></section>` : ''}
-  <section class="block"><h2>${ai ? 'By school, from the label alone' : 'By school'}</h2><table class="tab big">${j.schools.map(x => `<tr><th scope="row">${x.label}</th><td><b class="t-${j.enough || x.because ? tone(x.status) : 'unsure'}">${j.enough || x.because ? STATUS[x.status][1] : 'Nothing against it so far'}</b>${x.because && STATUS[x.status][0] > 1 ? `<span>Because of ${esc(x.because.items[0].raw.trim())}</span>` : ''}</td></tr>`).join('')}</table></section>
+  <section class="block"><h2>${ai ? 'By school, from the label alone' : 'By school'}</h2>${j.schools.some(x => !j.enough && !x.because) ? '<p class="lead">The list is not fully read or checked yet, so the app does not say “Halal” here.</p>' : ''}<table class="tab big">${j.schools.map(x => `<tr><th scope="row">${x.label}</th><td><b class="t-${j.enough || x.because ? tone(x.status) : 'unsure'}">${j.enough || x.because ? STATUS[x.status][1] : 'Nothing against it so far'}</b>${x.because && STATUS[x.status][0] > 1 ? `<span>Because of ${esc(x.because.items[0].raw.trim())}</span>` : ''}</td></tr>`).join('')}</table></section>
   ${ai ? '' : online}
   <section class="block"><h2>The label as read</h2><p class="lead">${a.blurry ? 'The photo was hard to read. ' : ''}Compare this with the pack. A missed word can change the answer.</p>${rec.text?.trim() ? `<div class="read" dir="auto">${marked(s)}</div><div class="legend"><span><mark class="k-haram">Haram</mark></span><span><mark class="k-doubt">Check</mark></span><span><mark class="k-clear">Usually fine</mark></span>${a.unknown.length ? '<span><u style="text-decoration:underline dotted">Not in my list</u></span>' : ''}</div>` : ''}
    ${neg.length ? `<p class="note">The label says “without” next to ${esc(and(neg))}, so this was not counted.</p>` : ''}${a.halalClaim ? '<p class="note">The label uses the word halal. Look for the certifier’s name or logo, which can settle meat, gelatine and additives.</p>' : ''}
@@ -191,6 +201,7 @@ async function result(rec, s) {
   $('#b').onclick = $('#hm').onclick = home; $('#again').onclick = () => $('#cam').click(); $('#fix').onclick = () => typed(rec.text || '', rec); $('#more') && ($('#more').onclick = () => { append = rec; $('#cam').click(); });
   $('#veg').onchange = e => { rec.veg = e.target.checked; const y = scrollY; save(rec).then(() => scrollTo(0, y)); }; $('#del').onclick = async () => { await del(rec.id); toast('Check deleted'); home(); };
   view.querySelectorAll('[data-fine]').forEach(b => b.onclick = () => { cfg.set('fine', [...new Set([...cfg.get('fine', []), b.dataset.fine])]); save(rec); });
+  $('#reread') && ($('#reread').onclick = () => { if (!navigator.onLine) return toast('You are offline. Try again when you have internet.'); frame(rec.photo); });
   $('#sure') && ($('#sure').onclick = () => { rec.sure = true; save(rec); }); $('#fix2') && ($('#fix2').onclick = () => typed(rec.text || '', rec));
   bindOnline(rec); scrollTo(0, 0);
 }
@@ -238,18 +249,36 @@ async function settings() {
    <div class="btns"><button class="btn main" id="sk">Save and test key</button>${key ? '<button class="btn quiet" id="rk">Remove key</button>' : ''}</div><p class="note"><a href="${P.keyUrl}" target="_blank" rel="noopener">Get a key from ${esc(P.label)}</a></p></section>
   <section class="block"><h2>About the rulings</h2><p class="lead">Pork, blood and alcoholic drinks are always haram here. Everything else is shown school by school, with the page it was taken from.</p>
    <details><summary class="link">All rulings in this app</summary><ul class="found">${Object.entries(RULES).filter(([k]) => k !== 'maybe').map(([, r]) => `<li><details><summary><h3>${esc(r.title)}</h3></summary><div class="why"><p>${esc(r.why)}</p>${ruleTable(r.by)}</div></details></li>`).join('')}</ul></details>
-   <details><summary class="link">Credits and licences</summary><p class="note">Ingredient names: Open Food Facts taxonomies (Open Database License), extended by hand. Text reading: PaddleOCR PP-OCRv5 models (Apache 2.0) with ONNX Runtime (MIT). Lettering: Barlow Condensed (SIL Open Font License).</p></details></section>
+   <details><summary class="link">Credits and licences</summary><p class="note">${NAME} by AK Studios. The name, cover and icon were drawn for this app. Ingredient names: Open Food Facts taxonomies (Open Database License), extended by hand. Text reading: PaddleOCR PP-OCRv5 models (Apache 2.0) with ONNX Runtime (MIT). Lettering: Barlow Condensed (SIL Open Font License).</p></details></section>
   <section class="block"><h2>Your data</h2><p class="lead">Photos and past checks are kept only on this phone.${cfg.get('fine', []).length ? ` You marked ${cfg.get('fine', []).length} word${cfg.get('fine', []).length > 1 ? 's' : ''} as fine: ${esc(cfg.get('fine', []).join(', '))}.` : ''}</p><div class="btns">${cfg.get('fine', []).length ? '<button class="btn quiet" id="nofine">Forget those words</button>' : ''}<button class="btn danger" id="wp">Delete all past checks</button></div></section></div>`;
   sheet.scrollTop = 0; $('#x').onclick = close; $('#mine').onchange = e => { cfg.set('mine', e.target.value || null); dirty = true; };
   $('#pv').onchange = e => { cfg.set('provider', e.target.value); cfg.set('model', PROVIDERS[e.target.value].models[0][0]); cfg.set('key', null); const y = sheet.scrollTop; settings().then(() => sheet.scrollTop = y); }; $('#md').onchange = e => cfg.set('model', e.target.value);
   $('#sk').onclick = async e => { const k = $('#key').value.trim() || key; if (!k) return toast('Paste a key first.'); const b = e.target; b.disabled = true; b.textContent = 'Testing'; try { await testKey({ provider: cfg.get('provider', 'claude'), model: cfg.get('model', P.models[0][0]), key: k }); cfg.set('key', k); dirty = true; toast('Key works and is saved'); const y = sheet.scrollTop; await settings(); sheet.scrollTop = y; } catch (x) { toast(x.message, 6000); b.disabled = false; b.textContent = 'Save and test key'; } };
   $('#nofine') && ($('#nofine').onclick = () => { cfg.set('fine', null); dirty = true; toast('Words forgotten'); settings(); });
   $('#rk') && ($('#rk').onclick = () => { cfg.set('key', null); dirty = true; toast('Key removed'); settings(); }); $('#wp').onclick = async e => { if (e.target.dataset.sure) { await wipe(); dirty = true; toast('Past checks deleted'); e.target.textContent = 'Delete all past checks'; delete e.target.dataset.sure; } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to delete everything'; } };
-  sheet.querySelectorAll('[data-pack]').forEach(b => b.onclick = async () => { const id = b.dataset.pack; if (packs.has(id)) { await dropPack(id); dirty = true; return settings(); } b.disabled = true; try { await fetchPacks([id], p => b.textContent = Math.floor(p * 100) + '%'); dirty = true; const y = sheet.scrollTop; await settings(); sheet.scrollTop = y; } catch { b.disabled = false; b.textContent = 'Try again'; toast('The download stopped. Check your internet.'); } });
+  sheet.querySelectorAll('[data-pack]').forEach(b => b.onclick = async () => { const id = b.dataset.pack; if (packs.has(id)) { await dropPack(id); cfg.set('gone', [...new Set([...cfg.get('gone', []), id])]); dirty = true; return settings(); } b.disabled = true; cfg.set('gone', cfg.get('gone', []).filter(x => x !== id)); try { await fetchPacks([id], p => b.textContent = Math.floor(p * 100) + '%'); dirty = true; const y = sheet.scrollTop; await settings(); sheet.scrollTop = y; } catch { b.disabled = false; b.textContent = 'Try again'; toast('The download stopped. Check your internet.'); } });
 }
 let dirty = false; const close = () => { sheet.hidden = true; sheet.innerHTML = ''; document.body.style.overflow = ''; if (dirty || !$('.verdict')) { dirty = false; const r = here; r && $('.verdict') ? get(r).then(x => x ? save(x) : home()) : home(); } };
 document.addEventListener('click', e => { if (e.target.closest('[data-go=settings]')) settings(); });
 addEventListener('online', () => { if ($('.mast')) home(); }); addEventListener('offline', () => { if ($('.mast')) home(); });
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.)/.test(location.hostname))) { navigator.serviceWorker.register('sw.js'); navigator.serviceWorker.addEventListener('controllerchange', () => { if ($('.mast') && !$('#getall')?.disabled) home(); }); }
-home();
+home().finally(uncover);
+
+// ------------------------------------------------------------------ the cover turns into the top of the home screen
+function uncover() {
+  const cover = $('#cover'); if (!cover) return; const seen = (() => { try { const k = sessionStorage.getItem('hl.cover'); sessionStorage.setItem('hl.cover', '1'); return k; } catch { return null; } })();
+  if (seen) return cover.remove();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let going = false;
+  const leave = async () => {
+    if (going) return; going = true; clearTimeout(t); cover.classList.add('landed'); const mast = $('.mast'), h1 = $('.mast h1'), done = () => cover.remove();
+    if (calm || !mast || !h1 || !cover.animate) { cover.style.transition = 'opacity .25s'; cover.style.opacity = 0; return setTimeout(done, 260); }
+    scrollTo(0, 0); const mark = $('.mark', cover), a = mark.getBoundingClientRect(), b = h1.getBoundingClientRect(), k = parseFloat(getComputedStyle(h1).fontSize) / parseFloat(getComputedStyle(mark).fontSize), m = mast.getBoundingClientRect(), H = innerHeight, W = innerWidth, o = { duration: 640, easing: 'cubic-bezier(.65,0,.15,1)', fill: 'forwards' };
+    const fade = (e, d) => e.animate({ opacity: [1, 0] }, { duration: d, fill: 'forwards' });
+    fade($('.langs', cover), 260); fade($('.by', cover), 200);
+    mark.animate({ transform: ['none', `translate(${b.left - a.left}px,${b.top - a.top}px) scale(${k})`] }, o);
+    await $('.paper', cover).animate({ clipPath: ['inset(0px 0px 0px 0px)', `inset(0px ${W - m.right}px ${H - m.bottom}px ${m.left}px)`] }, o).finished.catch(() => {});
+    cover.style.pointerEvents = 'none'; await fade($('.paper', cover), 200).finished.catch(() => {}); done();
+  };
+  const t = setTimeout(leave, Math.max(0, (calm ? 1200 : 2300) - performance.now() + (window.coverAt || 0))); cover.onpointerdown = leave; // a tap skips it
+}

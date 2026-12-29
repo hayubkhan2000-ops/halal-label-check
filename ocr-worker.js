@@ -11,9 +11,10 @@ const sessions = new Map();   // name -> session, in least-recently-used order
 const dicts = new Map();
 const MAX_LIVE = 3;
 
+let once = new Set(); // readers the person removed: use them, do not keep them
 async function getSession(name) {
   if (sessions.has(name)) { const s = sessions.get(name); sessions.delete(name); sessions.set(name, s); return s; }
-  const r = await fetch(MODEL(name + '.onnx'));
+  const r = await fetch(MODEL(name + '.onnx') + (once.has(name) ? '?once' : ''));
   if (!r.ok) throw new Error(`reader-missing:${name}`);
   const buf = new Uint8Array(await r.arrayBuffer());
   const s = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'all', enableCpuMemArena: false, enableMemPattern: false });
@@ -27,7 +28,7 @@ async function getSession(name) {
 }
 async function getDict(name) {
   if (dicts.has(name)) return dicts.get(name);
-  const r = await fetch(MODEL(name + '.txt'));
+  const r = await fetch(MODEL(name + '.txt') + (once.has(name) ? '?once' : ''));
   if (!r.ok) throw new Error(`reader-missing:${name}`);
   let lines = (await r.text()).split('\n').map(l => l.replace(/\r$/, ''));
   if (lines[lines.length - 1] === '') lines.pop();
@@ -83,6 +84,19 @@ function minRect(h) {
   while (ang <= -Math.PI / 4) { ang += Math.PI / 2; [w, hh] = [hh, w]; }
   return { cx, cy, w, h: hh, ang };
 }
+// text on a jar or bottle runs along a curve: follow the middle of the line instead of forcing a straight box
+function solve(A, b) {
+  const n = b.length; for (let i = 0; i < n; i++) { let p = i; for (let j = i + 1; j < n; j++) if (Math.abs(A[j][i]) > Math.abs(A[p][i])) p = j; [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]]; if (Math.abs(A[i][i]) < 1e-9) return null; for (let j = i + 1; j < n; j++) { const f = A[j][i] / A[i][i]; for (let k = i; k < n; k++) A[j][k] -= f * A[i][k]; b[j] -= f * b[i]; } }
+  const x = new Array(n); for (let i = n - 1; i >= 0; i--) { let v = b[i]; for (let k = i + 1; k < n; k++) v -= A[i][k] * x[k]; x[i] = v / A[i][i]; } return x;
+}
+const at = (c, t) => { const u = Math.max(-1.03, Math.min(1.03, t)), y = c[0] + u * (c[1] + u * (c[2] + u * c[3])); return y + (t - u) * (c[1] + u * (2 * c[2] + 3 * u * c[3])); };
+function bent(cols, cnt) {
+  const xs = [...cols.keys()].sort((a, b) => a - b), n = xs.length, a = xs[0], b = xs[n - 1], w = b - a + 1, th = cnt / n; if (w < 6 * th || n < w * .9) return null;
+  const m = (a + b) / 2, half = w / 2, A = [0, 1, 2, 3].map(() => [0, 0, 0, 0]), B = [0, 0, 0, 0];
+  for (const x of xs) { const [k, sy] = cols.get(x), t = (x - m) / half, y = sy / k, q = [1, t, t * t, t * t * t]; for (let i = 0; i < 4; i++) { B[i] += q[i] * y; for (let j = 0; j < 4; j++) A[i][j] += q[i] * q[j]; } }
+  const c = solve(A, B); if (!c) return null; const l = at(c, -1), r = at(c, 1); let sag = 0; for (let t = -.9; t < 1; t += .1) sag = Math.max(sag, Math.abs(at(c, t) - (l + (r - l) * (t + 1) / 2)));
+  return sag > .22 * th ? { c, m, half, w, th } : null;
+}
 async function detect(img, limit) {
   const long = Math.max(img.width, img.height), sc = Math.min(1.6, limit / long);
   const W = Math.max(32, Math.round(img.width * sc / 32) * 32), H = Math.max(32, Math.round(img.height * sc / 32) * 32);
@@ -93,16 +107,19 @@ async function detect(img, limit) {
   for (let i = 0; i < P.length; i++) {
     if (seen[i] || P[i] <= 0.3) continue;
     let n = 0, sum = 0, cnt = 0; stack[n++] = i; seen[i] = 1;
-    const L = new Map();
+    const L = new Map(), cols = new Map();
     while (n) {
       const k = stack[--n], x = k % ow, y = (k / ow) | 0; sum += P[k]; cnt++;
       const r = L.get(y); if (!r) L.set(y, [x, x]); else { if (x < r[0]) r[0] = x; if (x > r[1]) r[1] = x; }
+      const q0 = cols.get(x); if (q0) { q0[0]++; q0[1] += y; } else cols.set(x, [1, y]);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= ow || Y >= oh) continue;
         const q = Y * ow + X; if (!seen[q] && P[q] > 0.3) { seen[q] = 1; stack[n++] = q; }
       }
     }
     if (cnt < 12 || sum / cnt < 0.5) continue;
+    const bow = bent(cols, cnt);
+    if (bow) { const d = cnt * 1.5 / (2 * (bow.w + bow.th)), Y = X => (at(bow.c, (X / fx - bow.m) / bow.half) + .5) * fy, cx = (bow.m + .5) * fx; boxes.push({ cx, cy: Y(cx), w: (bow.w + 2 * d) * fx, h: (bow.th + 2 * d) * fy, ang: 0, Y }); continue; }
     const pts = []; for (const [y, [a, b]] of L) pts.push([a, y], [b + 1, y], [a, y + 1], [b + 1, y + 1]);
     const r = minRect(hull(pts)); if (!r || Math.min(r.w, r.h) < 3) continue;
     const d = r.w * r.h * 1.5 / (2 * (r.w + r.h));
@@ -119,11 +136,12 @@ function crop(img, b) {
   if (h >= 1.5 * w) { ang += Math.PI / 2; [w, h] = [h, w]; if (b.vertUp) ang += Math.PI; }
   const H = 48, W = Math.max(48, Math.min(3200, Math.ceil(H * w / h / 8) * 8)), out = new Float32Array(3 * H * W), n = H * W;
   const c = Math.cos(ang), s = Math.sin(ang), kx = w / W, ky = h / H, ss = ky > 1.5 ? (ky > 3 ? 3 : 2) : 1, z = 1 / (ss * ss * 127.5);
+  const yc = new Float32Array(b.Y ? W : 0), sl = new Float32Array(b.Y ? W : 0); for (let x = 0; x < yc.length; x++) { const X = b.cx + (x + .5) * kx - w / 2; yc[x] = b.Y(X); sl[x] = (b.Y(X + 2) - b.Y(X - 2)) / 4; }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     let r = 0, g = 0, bl = 0;
     for (let j = 0; j < ss; j++) for (let i = 0; i < ss; i++) {
       const u = (x + (i + .5) / ss) * kx - w / 2, v = (y + (j + .5) / ss) * ky - h / 2;
-      let X = b.cx + u * c - v * s - .5, Y = b.cy + u * s + v * c - .5;
+      let X, Y; if (b.Y) { X = b.cx + u - v * sl[x] - .5; Y = yc[x] + (u - (x + .5) * kx + w / 2) * sl[x] + v - .5; } else { X = b.cx + u * c - v * s - .5; Y = b.cy + u * s + v * c - .5; }
       X = X < 0 ? 0 : X > iw - 1.001 ? iw - 1.001 : X; Y = Y < 0 ? 0 : Y > ih - 1.001 ? ih - 1.001 : Y;
       const x0 = X | 0, y0 = Y | 0, ax = X - x0, ay = Y - y0, p = (y0 * iw + x0) * 4, q = p + 4, t = p + iw * 4, m = t + 4;
       const A = (1 - ax) * (1 - ay), B = ax * (1 - ay), C = (1 - ax) * ay, D = ax * ay;
@@ -166,6 +184,22 @@ const score = (pack, r, box) => {
   return r.conf * (pack === 'latin' ? 1 : 0.55 + 0.45 * Math.min(1, share * 1.3)) * (dens < 1 ? 0.35 + 0.65 * dens : 1);
 };
 
+// does the line's ink really run into the edge of the picture? 1 = left, 2 = right
+function runsOff(img, b) {
+  if (Math.abs(b.ang) > .5) return 0; const { data, width: W, height: H } = img, y0 = Math.max(0, Math.round(b.cy - b.h * .32)), y1 = Math.min(H - 1, Math.round(b.cy + b.h * .32)), lum = (x, y) => { const p = (y * W + x) * 4; return data[p] * .3 + data[p + 1] * .59 + data[p + 2] * .11; };
+  let out = 0; for (const [side, near, x] of [[1, b.cx - b.w / 2 < .3 * b.h, 0], [2, b.cx + b.w / 2 > W - .3 * b.h, W - 1]]) {
+    if (!near) continue; const v = [], dir = side === 1 ? 1 : -1, reach = Math.min(W - 1, Math.round(b.h * 4)), dy = b.Y ? Math.round(b.Y(x) - b.cy) : Math.round((x - b.cx) * Math.tan(b.ang)), cl = y => Math.max(0, Math.min(H - 1, y + dy));
+    for (let i = 0; i < reach; i += 2) for (let y = y0; y <= y1; y += 2) v.push(lum(x + dir * i, cl(y))); v.sort((p, q) => p - q); const bg = v[v.length >> 1], spread = Math.max(bg - v[Math.floor(v.length * .04)], v[Math.floor(v.length * .96)] - bg); if (spread < 25) continue;
+    let ink = 0, n = 0; for (let y = y0; y <= y1; y++) { n++; if (Math.max(Math.abs(lum(x, cl(y)) - bg), Math.abs(lum(x + dir, cl(y)) - bg)) > .5 * spread) ink++; } if (ink / n > .12) out |= side;
+  } return out;
+}
+// lines on a curved pack share one bend: take it out, so that they sort into the right order
+function flatten(ls) {
+  const b = ls.filter(l => l.Y); if (!b.length) return ls; let xx = 0, xz = 0, zz = 0, xy = 0, zy = 0;
+  for (const l of b) { const P = []; for (let i = 0; i <= 8; i++) { const X = l.cx + (i / 8 - .5) * l.w; P.push([X, X * X / 1000, l.Y(X)]); } const m = [0, 1, 2].map(k => P.reduce((a, p) => a + p[k], 0) / P.length); for (const p of P) { const x = p[0] - m[0], z = p[1] - m[1], y = p[2] - m[2]; xx += x * x; xz += x * z; zz += z * z; xy += x * y; zy += z * y; } }
+  const D = xx * zz - xz * xz; if (!D) return ls; const B = (xy * zz - zy * xz) / D, C = (zy * xx - xy * xz) / D, f = X => B * X + C * X * X / 1000, g = X => B + 2 * C * X / 1000;
+  return ls.map(l => ({ ...l, cy: l.cy - f(l.cx), ang: l.Y ? 0 : l.ang - Math.atan(g(l.cx)) }));
+}
 async function read({ image, packs, force, limit }, progress) {
   const img = { data: image.data, width: image.width, height: image.height };
   progress('find', 0);
@@ -176,7 +210,7 @@ async function read({ image, packs, force, limit }, progress) {
   boxes = boxes.filter(b => Math.min(b.w, b.h) >= 7);
   if (boxes.length > 260) boxes = boxes.sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 260);
   const lines = boxes.map(b => ({ box: b, res: null, pack: null, sc: 0 }));
-  if (!lines.length) return { lines: [] };
+  if (!lines.length) return { lines: [], lost: [], weak: 0 };
   const primary = force && packs.includes(force) ? force : packs.includes('latin') ? 'latin' : packs[0];
   let done = 0; const tick = extra => progress('read', Math.min(.99, ++done / (lines.length * 1.15 + (extra || 0))));
   const attempt = async (l, pack) => {
@@ -200,7 +234,11 @@ async function read({ image, packs, force, limit }, progress) {
       for (const p of keep) for (const l of rest) { await attempt(l, p); progress('read', Math.min(.99, ++done / (rest.length * keep.length))); }
     }
   }
-  return { lines: lines.filter(l => l.res && l.res.text && l.sc > 0.45).map(l => ({ text: l.res.text, conf: l.res.conf, pack: l.pack, ...l.box })) };
+  const good = l => l.res && l.res.text && l.sc > 0.45, all = flatten(lines.map(l => ({ ok: good(l), text: l.res?.text, conf: l.res?.conf, pack: l.pack, off: runsOff(img, l.box), ...l.box }))).map(({ Y, ...l }) => l);
+  const hh = all.filter(l => l.ok).map(l => Math.min(l.w, l.h)).sort((a, b) => a - b), mh = hh[hh.length >> 1] || 0;
+  // text that was seen but not read: the app must not call a list complete when some of these sit next to it
+  const lost = all.filter(l => !l.ok && Math.min(l.w, l.h) >= .55 * mh && Math.max(l.w, l.h) >= 3 * Math.min(l.w, l.h));
+  return { lines: all.filter(l => l.ok), lost, weak: lines.filter(l => l.sc < .8).length };
 }
 
 let busy = Promise.resolve();
@@ -209,7 +247,7 @@ self.onmessage = e => {
   busy = busy.then(async () => {
     try {
       let result;
-      if (type === 'read') result = await read(payload, (stage, p) => self.postMessage({ id, progress: { stage, p } }));
+      if (type === 'read') { once = new Set(payload.once || []); result = await read(payload, (stage, p) => self.postMessage({ id, progress: { stage, p } })); }
       else if (type === 'warm') { await getSession('det'); await getSession('latin'); await getDict('latin'); result = true; }
       if (type === 'read') result.heap = heapMB();
       self.postMessage({ id, result });

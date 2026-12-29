@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Halal Label Check</title>
+<title>Halabel</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Label Check">
+<meta name="apple-mobile-web-app-title" content="Halabel">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a4f49">
 <meta name="description" content="Photograph an ingredient list and see what each school of thought says.">
@@ -17,6 +17,12 @@
 </head>
 <body>
 <main id="view" tabindex="-1"></main>
+<div id="cover" aria-hidden="true">
+  <div class="paper"><p class="langs">Ingredienti, Ingredients, <span lang="ar">المكونات</span>, Zutaten, <span lang="ja">原材料名</span>, Ingrédients, <span lang="ur">اجزاء</span>, <span lang="ru">Состав</span>, Ingredientes, <span lang="ko">원재료명</span>, <span lang="el">Συστατικά</span>, içindekiler, <span lang="zh">配料</span>, <span lang="hi">सामग्री</span>, Ingrediënten, <span lang="th">ส่วนประกอบ</span></p></div>
+  <div class="mark">Ha<i>lal</i><b>label</b></div>
+  <p class="by">by <strong>AK Studios</strong></p>
+</div>
+<script>window.coverAt = performance.now()</script>
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <input id="cam" type="file" accept="image/*" capture="environment" hidden>

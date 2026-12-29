@@ -168,7 +168,7 @@ export function judge(res, opts = {}) {
   found.sort((a, b) => (b.abs - a.abs) || (b.rank - a.rank) || ((a.rule.soft ? 1 : 0) - (b.rule.soft ? 1 : 0)));
   const schools = SCHOOLS.map(([k, label]) => { let w = ['halal', null]; for (const f of found) if (STATUS[f.by[k][0]][0] > STATUS[w[0]][0]) w = [f.by[k][0], f]; return { k, label, status: w[0], because: w[1] }; });
   const st = schools.map(s => STATUS[s.status][0]), abs = found.filter(f => f.abs);
-  const enough = res.count >= 3 && res.share >= .7 && !res.strange.length && !opts.cut && (opts.conf ?? 1) >= .8;
+  const enough = res.count >= 3 && res.share >= (res.header || opts.sure ? .7 : .9) && !res.strange.length && !opts.cut && !opts.lost && (!res.nolist || opts.sure) && (opts.conf ?? 1) >= .8;
   let v;
   if (abs.length) v = 'haram';
   else if (st.every(x => x === 6)) v = 'haram';

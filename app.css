@@ -12,6 +12,7 @@
 } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; }
+html:has(#cover) { background: var(--teal); }
 body { margin: 0; background: var(--pack); color: var(--ink); font: 17px/1.45 var(--body); overscroll-behavior-y: none; }
 #view { outline: none; max-width: 640px; margin: 0 auto; min-height: 100dvh; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 h1, h2, h3, p, ul, ol { margin: 0; } ul, ol { padding: 0; list-style: none; }
@@ -24,7 +25,7 @@ button { cursor: pointer; } a { color: var(--teal-2); }
 .mast { background: var(--teal); color: #fff; padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: 20px; }
 .mast .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .mast h1 { font: 600 40px/1 var(--head); letter-spacing: -.2px; }
-.mast p { margin-top: 8px; max-width: 34ch; color: #d3e7e3; }
+.mast p { margin-top: 13px; max-width: 34ch; color: #d3e7e3; }
 .gear { flex: none; background: none; border: 1.5px solid #6fa8a1; color: #fff; border-radius: 6px; min-height: 44px; padding: 0 14px; font-size: 15px; }
 .ready { display: flex; gap: 9px; align-items: center; margin-top: 14px; font-size: 15px; color: #fff; }
 .ready i { width: 10px; height: 10px; border-radius: 50%; background: #8fe0ac; flex: none; } .ready.no i { background: #ffcf66; }
@@ -103,3 +104,23 @@ textarea { width: 100%; min-height: 190px; border: 1.5px solid var(--ink); borde
 details[open] > summary .more::after { transform: rotate(-135deg) translate(-2px, -2px); }
 
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top); background: var(--strip, var(--teal)); z-index: 30; }
+
+/* the name: "Ha" printed on the pack, "label" on a shop sticker */
+.mark { white-space: nowrap; }
+.mark b { display: inline-block; font-weight: 600; background: #ffcf4d; color: #0f211e; padding: .01em .09em .07em .075em; margin-left: .035em; border-radius: .055em; transform: rotate(-3deg); }
+
+/* cover */
+#cover { position: fixed; inset: 0; z-index: 50; overflow: hidden; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+#cover .paper { position: absolute; inset: 0; background: var(--teal); overflow: hidden; }
+#cover .langs { font: 600 min(12.6vw, 60px)/1.16 var(--head); color: #17655d; padding: calc(26px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); max-width: 640px; margin: 0 auto; height: calc(100% - 158px - env(safe-area-inset-bottom) - min(31.5vw, 168px)); overflow: hidden; word-break: keep-all; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+#cover .mark { position: absolute; left: max(18px, env(safe-area-inset-left), calc(50vw - 302px)); bottom: calc(132px + env(safe-area-inset-bottom)); font: 600 min(31.5vw, 168px)/1 var(--head); letter-spacing: -.2px; transform-origin: 0 0; }
+#cover .mark i { position: absolute; font-style: normal; animation: under .01s .78s forwards; }
+#cover .mark b { transform-origin: 40% 60%; animation: stick .38s .46s cubic-bezier(.3,.1,.25,1) backwards; }
+#cover .by { position: absolute; left: max(20px, env(safe-area-inset-left), calc(50vw - 300px)); bottom: calc(82px + env(safe-area-inset-bottom)); font-size: 21px; color: #d3e7e3; animation: appear .3s .95s backwards; }
+#cover .by strong { font-weight: 650; color: #fff; }
+#cover.landed .mark i { display: none; } #cover.landed .mark b, #cover.landed .by { animation: none; }
+@keyframes stick { 0% { transform: translate(110vw, -1.3em) rotate(24deg) scale(1.45); } 78% { transform: rotate(-3.6deg) scale(.97); } 100% { transform: rotate(-3deg); } }
+@keyframes under { to { visibility: hidden; } }
+@keyframes appear { from { opacity: 0; } }
+@media (max-height: 620px) { #cover .langs { display: none; } #cover .mark { font-size: min(24vw, 130px); bottom: 38vh; } #cover .by { bottom: calc(38vh - 46px); } }
+@media (prefers-reduced-motion: reduce) { #cover .mark i { display: none; } #cover .mark b, #cover .by { animation: none; } }

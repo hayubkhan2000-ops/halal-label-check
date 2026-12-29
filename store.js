@@ -15,6 +15,8 @@ export const PACKS = [
 ];
 const url = f => new URL('./' + f, document.baseURI).href;
 export async function have() { if (!('caches' in window)) return new Set(); const c = await caches.open(CACHE), out = new Set(); for (const p of PACKS) { let ok = true; for (const f of p.files) if (!(await c.match(url(f)))) { ok = false; break; } if (ok) out.add(p.id); } return out; }
+// single readers that are complete on the phone, also from a half-finished download
+export async function onPhone() { if (!('caches' in window)) return []; const c = await caches.open(CACHE), has = async f => !!(await c.match(url(f))); if (!(await has('det.onnx'))) return []; const out = []; for (const n of PACKS.flatMap(p => p.packs)) if (await has(n + '.onnx') && await has(n + '.txt')) out.push(n); return out; }
 export async function fetchPacks(ids, onProgress) {
   const c = await caches.open(CACHE), files = PACKS.filter(p => ids.includes(p.id)).flatMap(p => p.files), total = PACKS.filter(p => ids.includes(p.id)).reduce((a, p) => a + p.mb * MB, 0); let done = 0;
   for (const f of files) {

@@ -160,11 +160,13 @@ export function analyse(raw, lex) {
   const real = t => t.ns ? t.share >= .5 : !!(t.hit && !t.hit.drop && t.hit.g !== 'stop' && t.hit.g !== 'class');
   const tally = key => { const m = new Map(); for (const t of toks) { if (t.head || /^\d+$/.test(t.n)) continue; const k = t[key]; const e = m.get(k) || { w: 0, c: 0 }; const x = t.ns ? Math.max(1, t.n.length / 4) : 1; e.w += x; if (real(t)) e.c += x; m.set(k, e); } return m; };
   const bySeg = tally('seg'), bySent = tally('sent'), isProse = t => { const a = bySeg.get(t.seg), b = bySent.get(t.sent); return !!(a && a.w >= 6 && a.c / a.w < .45) || !!(b && b.w >= 8 && b.c / b.w < .42); };
-  let guessed = false;
+  let guessed = false, nolist = false;
   if (!header) { // no word like "Ingredients" in the photo: use the parts that look like a list
-    const lists = new Map(); for (const t of toks) { if (isProse(t)) continue; const e = lists.get(t.blk) || new Set(); if (real(t)) e.add(t.seg); lists.set(t.blk, e); }
+    // "salt 0.6 g" is a line of the nutrition table, not an ingredient
+    const num = new Set(), unit = new Set(); for (const t of toks) { if (/^\d/.test(t.n)) num.add(t.seg); if (/^(\d+)?(g|gr|mg|mcg|µg|kcal|kj|г|мг|غ|جم|جرام|克|毫克|千焦)$/.test(t.n)) unit.add(t.seg); } const weighed = t => num.has(t.seg) && unit.has(t.seg);
+    const lists = new Map(); for (const t of toks) { if (isProse(t)) continue; const e = lists.get(t.blk) || new Set(); if (real(t) && !weighed(t)) e.add(t.seg); lists.set(t.blk, e); }
     const good = new Set([...lists].filter(([, e]) => e.size >= 3).map(([b]) => b));
-    guessed = true; let open = true, b = -1; for (let i = 0; i < N; i++) { const t = toks[i]; if (t.blk !== b) { b = t.blk; open = !good.size || good.has(b); } if (!t.ns && seqAt(i, END)) open = false; zone[i] = open && (!good.size || !isProse(t)); ended[i] = !open; }
+    guessed = true; nolist = !good.size; let open = true, b = -1; for (let i = 0; i < N; i++) { const t = toks[i]; if (t.blk !== b) { b = t.blk; open = !good.size || good.has(b); } if (!t.ns && seqAt(i, END)) open = false; zone[i] = open && (!good.size || !isProse(t)); ended[i] = !open; }
   } else { // after the first full stop of the list, full sentences are not ingredients
     let first = -1; for (let i = 0; i < N; i++) { if (toks[i].head) { first = toks[i].sent; continue; } if (zone[i] && first >= 0 && toks[i].sent > first && isProse(toks[i])) zone[i] = false; }
   }
@@ -237,5 +239,5 @@ export function analyse(raw, lex) {
   const inList = (from, to) => !bounded || toks.some((t, i) => t.at < to && t.end > from && (zone[i] || t.head));
   const top = Object.entries(langs).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]);
   return { text, finds: out.map(h => ({ at: h.at, end: h.end, group: h.g, name: h.name || lex.name(h.c), e: h.e, raw: text.slice(h.at, h.end).replace(/\s*\n\s*/g, h.ns ? '' : ' '), neg: !!h.neg, trace: !!h.trace, plant: !!h.plant, halal: !!h.halal, out: !!h.out, maybe: !!h.maybe || h.g === 'maybe', like: h.like, was: h.was })),
-    header, inList, share: total ? known / total : 0, total: Math.round(total), count: okHits.length, unknown, strange, langs: top, vegClaim: veg.length > 0 && veg.every(Boolean), halalClaim };
+    header, nolist, inList, share: total ? known / total : 0, total: Math.round(total), count: okHits.length, unknown, strange, langs: top, vegClaim: veg.length > 0 && veg.every(Boolean), halalClaim };
 }
