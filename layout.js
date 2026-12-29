@@ -1,6 +1,6 @@
 // Turns the separate lines the reader found into readable text, column by column.
 export function layout(lines) {
-  if (!lines.length) return { text: '', conf: 0 };
+  if (!lines.length) return { text: '', conf: 0, spans: [] };
   const w = lines.reduce((a, l) => a + l.w, 0), ang = lines.reduce((a, l) => a + l.ang * l.w, 0) / w, c = Math.cos(-ang), s = Math.sin(-ang);
   const L = lines.map(l => { const x = l.cx * c - l.cy * s, y = l.cx * s + l.cy * c; return { ...l, x0: x - l.w / 2, x1: x + l.w / 2, y, y0: y - l.h / 2, y1: y + l.h / 2 }; }).sort((a, b) => a.y - b.y);
   const par = L.map((_, i) => i), root = i => par[i] === i ? i : (par[i] = root(par[i]));
@@ -14,8 +14,11 @@ export function layout(lines) {
   const out = [...blocks.values()].map(b => {
     const rows = []; for (const l of b) { const r = rows.find(r => row(r[0], l)); r ? r.push(l) : rows.push([l]); }
     const rtl = b.filter(l => l.pack === 'arabic').length > b.length / 2;
-    return { y: Math.min(...b.map(l => l.y0)), x: Math.min(...b.map(l => l.x0)), text: rows.map(r => r.sort((p, q) => rtl ? q.x0 - p.x0 : p.x0 - q.x0).map(l => l.text).join(' ')).join('\n') };
+    return { y: Math.min(...b.map(l => l.y0)), x: Math.min(...b.map(l => l.x0)), rows: rows.map(r => r.sort((p, q) => rtl ? q.x0 - p.x0 : p.x0 - q.x0)) };
   }).sort((a, b) => a.y - b.y || a.x - b.x);
+  // keep each line's place in the text, so its sharpness and position can be judged on its own
+  let text = ''; const spans = [];
+  out.forEach((b, i) => { if (i) text += '\n\n'; b.rows.forEach((r, j) => { if (j) text += '\n'; r.forEach((l, k) => { if (k) text += ' '; spans.push([text.length, text.length + l.text.length, Math.round(l.conf * 100), l.edge ? 1 : 0]); text += l.text; }); }); });
   const n = lines.reduce((a, l) => a + l.text.length, 0);
-  return { text: out.map(b => b.text).join('\n\n'), conf: lines.reduce((a, l) => a + l.conf * l.text.length, 0) / Math.max(1, n) };
+  return { text, spans, conf: lines.reduce((a, l) => a + l.conf * l.text.length, 0) / Math.max(1, n) };
 }

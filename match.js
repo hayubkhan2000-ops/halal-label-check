@@ -14,7 +14,7 @@ const RX = (list) => new RegExp('^(?:' + list.trim().split(/\s+/).map(w => w.end
 const HEAD = `ingredients ingredient ingredienti ingredientes ingredienten ingredienser ingredienti: zutaten ainekset ainesosat skladniki sklad slozeni zlozenie sestavine sastojci sestava osszetevok ingrediente ingredients: съставки состав ингредиенты склад складники συστατικα icindekiler bilesenler sudedamosios sudetis sastavdalas sastavs koostisosad koostis المكونات مكونات المحتويات تركيبات اجزاء اجزا اجزاي रचना सामग्री अवयव संघटक bahan komposisi רכיבים מרכיבים innihald ingredientsliste`.split(/\s+/).map(norm);
 const HEAD_NS = ['配料表', '配料', '原料', '成分', '原材料名', '原材料', '名称', '원재료명', '원재료', '성분', 'ส่วนประกอบ', 'ส่วนผสม'];
 const HEAD_SUB = ['المكونات', 'مكونات', 'اجزاء', 'تركيبات', 'सामग्री'].map(norm);
-const END = ['valori nutrizionali', 'dichiarazione nutrizionale', 'informazioni nutrizionali', 'valori medi', 'nutrition information', 'nutrition facts', 'nutrition declaration', 'nutritional information', 'typical values', 'nahrwert', 'nahrwerte', 'nahrwertangaben', 'nahrwertinformation', 'valeurs nutritionnelles', 'information nutritionnelle', 'informations nutritionnelles', 'declaration nutritionnelle', 'informacion nutricional', 'valores nutricionales', 'declaracao nutricional', 'informacao nutricional', 'voedingswaarde', 'naringsvarde', 'naeringsindhold', 'naeringsinnhold', 'ravintosisalto', 'wartosc odzywcza', 'vyzivove udaje', 'nutricni hodnoty', 'tapertek', 'valori nutritionale', 'пищевая ценность', 'поживна цінність', 'хранителна стойност', 'διατροφικη', 'besin degerleri', 'enerji ve besin', 'energia', 'energy', 'brennwert', 'القيمه الغذائيه', 'حقايق غذاييه', 'da consumarsi', 'conservare in', 'conservare', 'modalita di conservazione', 'consigli', 'modo d uso', 'preparazione', 'best before', 'use by', 'store in', 'storage', 'keep refrigerated', 'serving suggestion', 'suitable for', 'mindestens haltbar', 'kuhl lagern', 'kuhl und trocken', 'a consommer', 'a conserver', 'conservar', 'consumir preferentemente', 'net weight', 'peso netto', 'produced by', 'prodotto da', 'manufactured by', 'distributed by', 'хранить', 'срок годности'].map(norm);
+const END = ['valori nutrizionali', 'dichiarazione nutrizionale', 'informazioni nutrizionali', 'valori medi', 'nutrition information', 'nutrition facts', 'nutrition declaration', 'nutritional information', 'typical values', 'nahrwert', 'nahrwerte', 'nahrwertangaben', 'nahrwertinformation', 'valeurs nutritionnelles', 'information nutritionnelle', 'informations nutritionnelles', 'declaration nutritionnelle', 'informacion nutricional', 'valores nutricionales', 'declaracao nutricional', 'informacao nutricional', 'voedingswaarde', 'naringsvarde', 'naeringsindhold', 'naeringsinnhold', 'ravintosisalto', 'wartosc odzywcza', 'vyzivove udaje', 'nutricni hodnoty', 'tapertek', 'valori nutritionale', 'пищевая ценность', 'поживна цінність', 'хранителна стойност', 'διατροφικη', 'besin degerleri', 'enerji ve besin', 'energia', 'energy', 'brennwert', 'القيمه الغذائيه', 'حقايق غذاييه', 'da consumarsi', 'conservare in', 'conservare', 'modalita di conservazione', 'consigli', 'modo d uso', 'best before', 'use by', 'store in', 'storage', 'keep refrigerated', 'serving suggestion', 'suitable for', 'mindestens haltbar', 'kuhl lagern', 'kuhl und trocken', 'a consommer', 'a conserver', 'conservar', 'consumir preferentemente', 'net weight', 'peso netto', 'da consumare', 'consumare preferibilmente', 'tenere in', 'in luogo fresco', 'confezionato', 'prodotto e confezionato', 'prodotto in', 'prodotto e distribuito', 'distribuito da', 'importato da', 'imported by', 'made in', 'packed in', 'packed by', 'lotto', 'smaltimento', 'servizio consumatori', 'numero verde', 'nutrition', 'nutrition typical', 'durchschnittliche nahrwerte', 'durchschnittliche', 'valeurs moyennes', 'a conserver', 'fabrique par', 'elabore', 'hergestellt', 'vertrieb', 'fabricado por', 'elaborado por', 'consumir', 'bewaren', 'forvaras', 'opbevares', 'oppbevares', 'sailytys', 'przechowywac', 'producent', 'saklama', 'keep in', 'once opened', 'for allergens', 'produced by', 'prodotto da', 'manufactured by', 'distributed by', 'хранить', 'срок годности'].map(norm);
 const TRACE = ['puo contenere', 'tracce', 'may contain', 'may also contain', 'traces', 'kann spuren', 'spuren', 'kann enthalten', 'peut contenir', 'puede contener', 'trazas', 'pode conter', 'vestigios', 'kan sporen', 'kan bevatten', 'kan innehalla', 'spar av', 'kan indeholde', 'spor af', 'kan inneholde', 'saattaa sisaltaa', 'moze zawierac', 'muze obsahovat', 'moze obsahovat', 'stopy', 'moze sadrzavati', 'lahko vsebuje', 'tartalmazhat', 'nyomokban', 'poate contine', 'urme', 'может содержать', 'следы', 'може да съдържа', 'може містити', 'μπορει να περιεχει', 'ιχνη', 'eser miktarda', 'iz miktarda', 'icerebilir', 'قد يحتوي', 'ممكن است', 'moze sadrzati', 'u tragovima', 'tragove', 'tragovima', 'moguce prisustvo', 'var saturet', 'gali tureti', 'gali buti', 'pedsaku', 'возможно наличие', 'следов', 'возможны следы', 'voib sisaldada', 'jalgi', 'eventuelles', 'dans un atelier', 'produced in a facility', 'made in a facility', 'in a factory', 'stabilimento che', 'nello stabilimento', 'prodotto in uno stabilimento'].map(norm);
 const TRACE_NS = ['可能含有', '本产品生产线', '微量', '製造工場', '同じ工場', '같은 제조시설', '같은 시설', 'อาจมี'];
 const NEG = RX(`no non not without free senza sans ohne kein keine sin sem zonder geen utan inga uden ingen uten ilman bez nie fara без не χωρις δεν بدون خالي لا غير ללא بغير nicht contienenno`);
@@ -27,6 +27,7 @@ const PLANT_NS = ['植物', '大豆', '식물', '대두', 'พืช', '微生�
 const PLANT_OK = new Set(['additive', 'class_emulsifier', 'fat', 'rennet', 'enzyme', 'cysteine', 'casing', 'flavour']);
 const GLUE = RX(`contain* contient contengono contiene contem enthalt enthalten bevat innehaller indeholder inneholder sisaltaa zawiera obsahuje sadrzi vsebuje tartalmaz contine содержит съдържа містить περιεχει icerir yang dengan dari untuk with from made using other others natural* naturel* natur* organic* biolog* origin* origine* herkunft agricoltur* agricultur* landwirtschaft poudre polvere pulver powder* proszk* concentr* konzentr* variable proportion* percent* pourcentage* produit produkt* product* prodotto продукт* issus issu avec dans quot sulfat* sulphat* solfat* chlor* clor* phosphat* fosfat* fosforan* oxyd* oxid* ossid* fumarat* thiamin* tiamin* biotin* biotyn* pyridoxin* piridoxin* retinol* cobalamin* manganes* manganese cuivre rame kupfer copper hierro iron eisen fer selen* gluconat* glukonian* ergocalcif* phytomenad* european europea fair trade commerce equitable grown fabrique* entier* ecreme* madagascar perou espana italie doppelt* dreifach* zweifach* fach fachen okologisk* ekologisk* inkl medel past weiss gelb kontrolliert* anbau animaux exprimes issue certain variabl* minimo massimo minimum maximum potassium sodium calcium magnesium zinc ferr* vitamin* витамин* vitamine agent* acidit* corrector* correttor* selon peso weight poids total totale italia italy france germany europe union yesil diverse various divers*`);
 const VEG = RX(`vegan vegano vegana vegani vegane veganer veganistisch* vegansk* vegaani* weganski* vegansky veganske veganski веган* vegetarian vegetarians vegetariano vegetariana vegetariani vegetarien* vegetarier* vegetarisch* vegetarisk* wegetarian* vegetariansk* вегетариан* vejetaryen vejetaryenler نباتيين`);
+const OUTSIDE = new Set(['pork', 'drink', 'blood', 'gelatin', 'gelatin_halalspecies', 'carmine', 'sausage', 'maybe']);
 const CRIT = new Set(['pork', 'drink', 'blood']);
 const FUZZ = new Set(['pork', 'drink', 'blood', 'gelatin', 'carmine', 'ethanol', 'sausage']);
 const NOFUZZ = new Set(['marsala', 'porter', 'muscat', 'cassis', 'sherry', 'martini', 'campari', 'madere', 'moscato', 'passito', 'lardon', 'coppa', 'plasma', 'spirit', 'alcool', 'ginebra', 'schwarte', 'enchidos', 'alcohol']);
@@ -60,21 +61,21 @@ const near1 = (a, b) => { // edit distance <= 1
 export function analyse(raw, lex) {
   let text = raw.replace(/\r/g, '');
   // words split over two lines with a hyphen: keep offsets by blanking the hyphen and break
-  const toks = []; let seg = 0, sub = 0, sent = 0;
+  const toks = []; let seg = 0, sub = 0, sent = 0, blk = 0;
   const re = new RegExp(`[${NS}](?:\\n?[${NS}])*|[\\p{L}\\p{N}\\p{M}\\u200c]+|[^\\p{L}\\p{N}\\p{M}\\s]|\\n\\n+`, 'gu'); let m, last = null;
   while ((m = re.exec(text))) {
     const s = m[0], at = m.index;
-    if (/^\n/.test(s)) { seg++; sub++; sent++; continue; }
+    if (/^\n/.test(s)) { seg++; sub++; sent++; blk++; continue; }
     if (!/[\p{L}\p{N}\p{M}]/u.test(s[0])) {
       if (/[,;،、，；؛•·|*]/.test(s)) { if (s === ',' && /\d/.test(text[at - 1] || '') && /\d/.test(text[at + 1] || '')) continue; seg++; sub++; }
       else if (/[.。।]/.test(s)) { if (/\d/.test(text[at - 1] || '') && /\d/.test(text[at + 1] || '')) continue; if (/^[.。।]\s*(\S|$)/.test(text.slice(at))) { const w = last && !last.ns ? last.n : ''; if (w.length > 2 || !last) sent++; seg++; sub++; } }
       else if (/[:：]/.test(s)) sub++;
       continue;
     }
-    if (isNS(s[0])) { last = { ns: true, raw: s, at, end: at + s.length, seg, sub, sent, n: '' }; toks.push(last); continue; }
+    if (isNS(s[0])) { last = { ns: true, raw: s, at, end: at + s.length, seg, sub, sent, blk, n: '' }; toks.push(last); continue; }
     // rejoin "gela-\ntina"
     if (last && !last.ns && /^-\s?\n\s*$/.test(text.slice(last.end, at)) && /^\p{Ll}/u.test(s)) { last.end = at + s.length; last.raw += s; last.n = norm(last.raw); last.joined = true; continue; }
-    for (const w of norm(s).split(' ')) if (w) { last = { n: w, raw: s, at, end: at + s.length, seg, sub, sent }; toks.push(last); }
+    for (const w of norm(s).split(' ')) if (w) { last = { n: w, raw: s, at, end: at + s.length, seg, sub, sent, blk }; toks.push(last); }
   }
   const N = toks.length, hits = [];
   const take = (i, k, cands, extra) => { const h = { i, k, at: toks[i].at, end: toks[i + k - 1].end, seg: toks[i].seg, sent: toks[i].sent, cands, key: toks.slice(i, i + k).map(t => t.n).join(' '), ...extra }; for (let j = i; j < i + k; j++) toks[j].hit = h; hits.push(h); return h; };
@@ -145,15 +146,29 @@ export function analyse(raw, lex) {
   }
 
   // ---- where does the ingredient list start and stop?
-  const zone = new Array(N).fill(null), trace = new Array(N).fill(false); let cur = null, header = false, traceSent = -1;
+  const ended = new Array(N).fill(false), zone = new Array(N).fill(null), trace = new Array(N).fill(false); let cur = null, header = false, traceSent = -1;
   const seqAt = (i, list) => list.some(p => { const w = p.split(' '); for (let j = 0; j < w.length; j++) if (!toks[i + j] || toks[i + j].n !== w[j]) return false; return true; });
   for (let i = 0; i < N; i++) {
     const t = toks[i];
     if (t.ns ? HEAD_NS.some(h => t.n.startsWith(norm(h))) : (HEAD.includes(t.n) || HEAD_SUB.some(h => t.n.startsWith(h)))) { cur = true; header = true; t.head = true; }
-    else if (!t.ns && cur && seqAt(i, END)) cur = false;
+    else if (!t.ns && cur !== false && seqAt(i, END)) cur = false;
     if (t.ns ? TRACE_NS.some(x => t.n.includes(norm(x).replace(/ /g, ''))) : seqAt(i, TRACE)) traceSent = t.sent;
-    zone[i] = cur; trace[i] = traceSent === t.sent;
+    zone[i] = cur; ended[i] = cur === false || cur === null; trace[i] = traceSent === t.sent;
   }
+
+  // ---- adverts and storage advice are sentences, ingredient lists are not: tell them apart
+  const real = t => t.ns ? t.share >= .5 : !!(t.hit && !t.hit.drop && t.hit.g !== 'stop' && t.hit.g !== 'class');
+  const tally = key => { const m = new Map(); for (const t of toks) { if (t.head || /^\d+$/.test(t.n)) continue; const k = t[key]; const e = m.get(k) || { w: 0, c: 0 }; const x = t.ns ? Math.max(1, t.n.length / 4) : 1; e.w += x; if (real(t)) e.c += x; m.set(k, e); } return m; };
+  const bySeg = tally('seg'), bySent = tally('sent'), isProse = t => { const a = bySeg.get(t.seg), b = bySent.get(t.sent); return !!(a && a.w >= 6 && a.c / a.w < .45) || !!(b && b.w >= 8 && b.c / b.w < .42); };
+  let guessed = false;
+  if (!header) { // no word like "Ingredients" in the photo: use the parts that look like a list
+    const lists = new Map(); for (const t of toks) { if (isProse(t)) continue; const e = lists.get(t.blk) || new Set(); if (real(t)) e.add(t.seg); lists.set(t.blk, e); }
+    const good = new Set([...lists].filter(([, e]) => e.size >= 3).map(([b]) => b));
+    guessed = true; let open = true, b = -1; for (let i = 0; i < N; i++) { const t = toks[i]; if (t.blk !== b) { b = t.blk; open = !good.size || good.has(b); } if (!t.ns && seqAt(i, END)) open = false; zone[i] = open && (!good.size || !isProse(t)); ended[i] = !open; }
+  } else { // after the first full stop of the list, full sentences are not ingredients
+    let first = -1; for (let i = 0; i < N; i++) { if (toks[i].head) { first = toks[i].sent; continue; } if (zone[i] && first >= 0 && toks[i].sent > first && isProse(toks[i])) zone[i] = false; }
+  }
+  const bounded = header || guessed, prose = toks.map(t => isProse(t));
 
   // ---- context: "without", "flavour", "vegetable origin", traces
   const T = j => toks[j], same = (j, h) => T(j) && T(j).seg === h.seg;
@@ -185,9 +200,10 @@ export function analyse(raw, lex) {
     if (h.g === 'ok' && /gl[iy][ck]er|ester|stear|fett|gras|grass/.test(h.key) && h.key.split(' ').some(w => PLANT.test(w)) && around(0, 3).some(t => /^(animal|tierisch|dierlijk|животн|zwierz)/.test(t.n))) h.g = 'additive';
     if (T(from) && around(5, 5).some(t => /^(halal|halaal|helal|حلال)$/.test(t.n))) h.halal = true;
     if (h.g === 'class_emulsifier') { let j = to + 1, spec = false; for (; j <= to + 4 && T(j); j++) { if (T(j).seg > h.seg + 0 && !/[(:]/.test(text.slice(h.end, T(j).at))) break; const x = T(j).hit; if (x && x !== h && !x.drop && x.g !== 'class') { spec = true; break; } if (PLANT.test(T(j).n)) spec = true; } if (h.ns) spec = spec || /^[(（:：]/.test(text.slice(h.end).trimStart()); if (spec) continue; h.g = 'additive'; }
-    if (h.g === 'class') continue;
+    if (h.g === 'class' || h.g === 'stop') continue;
     if (trace[h.i] && !toks[h.i].head) { if (CRIT.has(h.g)) h.trace = true; else continue; }
-    h.out = header && !zone[h.i];
+    h.out = bounded && !zone[h.i] && !(prose[h.i] && !ended[h.i] && (h.g === 'pork' || h.g === 'blood')); // pork named in a sentence still counts
+    if (h.out && !OUTSIDE.has(h.g)) continue;
     out.push(h);
   }
   // "돼지고기", "सूअर का मांस": the general word for meat beside a pork word adds nothing
@@ -198,27 +214,28 @@ export function analyse(raw, lex) {
   // ---- possible misreadings of a serious word
   const plausible = new Set(Object.keys(langs));
   for (let i = 0; i < N; i++) {
-    const t = toks[i]; if (t.ns || t.hit || t.head || t.n.length < 6 || !/^\p{L}+$/u.test(t.n) || trace[i]) continue;
-    for (const [k, v, st] of lex.fuzz) { if (st && t.n.length > k.length + 4) continue; const cand = st ? t.n.slice(0, k.length + (t.n.length > k.length ? 1 : 0)) : t.n; if (near1(cand, k) || (st && near1(t.n.slice(0, k.length), k))) { if (!v.some(c => c.l.includes('xx') || c.l.some(l => plausible.has(l)))) continue; out.push({ at: t.at, end: t.end, i, g: 'maybe', like: k, was: lex.g(v[0].c), c: v[0].c, key: t.n, out: header && !zone[i] }); t.fz = true; break; } }
+    const t = toks[i]; if (t.ns || t.hit || t.head || (bounded && !zone[i]) || t.n.length < 6 || !/^\p{L}+$/u.test(t.n) || trace[i]) continue;
+    for (const [k, v, st] of lex.fuzz) { if (st && t.n.length > k.length + 4) continue; const cand = st ? t.n.slice(0, k.length + (t.n.length > k.length ? 1 : 0)) : t.n; if (near1(cand, k) || (st && near1(t.n.slice(0, k.length), k))) { if (!v.some(c => c.l.includes('xx') || c.l.some(l => plausible.has(l)))) continue; out.push({ at: t.at, end: t.end, i, g: 'maybe', like: k, was: lex.g(v[0].c), c: v[0].c, key: t.n, out: bounded && !zone[i] }); t.fz = true; break; } }
   }
 
   // ---- how much of the list did we understand?
   let known = 0, total = 0; const unknown = [];
   for (let i = 0; i < N; i++) {
-    const t = toks[i]; if (header && !zone[i]) continue; if (t.head || trace[i]) continue;
+    const t = toks[i]; if (bounded && !zone[i]) continue; if (t.head || trace[i]) continue;
     if (t.ns) { total += Math.max(1, t.n.length / 3); known += t.share * Math.max(1, t.n.length / 3); if (t.share < .3 && t.n.length > 1) unknown.push([t.at, t.end]); continue; }
     if (t.n.length < 4 || /^\d/.test(t.n)) continue; total++; if ((t.hit && !t.hit.drop) || lex.words.has(t.n) || GLUE.test(t.n) || PLANT.test(t.n) || VEG.test(t.n)) known++; else unknown.push([t.at, t.end]);
   }
   // items between commas where nothing at all was recognised: these must block a clean answer
-  const items = new Map(); for (let i = 0; i < N; i++) { const t = toks[i]; if ((header && !zone[i]) || t.head || trace[i]) continue; if (!items.has(t.seg)) items.set(t.seg, []); items.get(t.seg).push(t); }
+  const items = new Map(); for (let i = 0; i < N; i++) { const t = toks[i]; if ((bounded && !zone[i]) || t.head || trace[i]) continue; if (!items.has(t.seg)) items.set(t.seg, []); items.get(t.seg).push(t); }
   const strange = [];
   for (const ts of items.values()) {
     if (ts.some(t => t.ns)) { for (const t of ts) if (t.ns) { const gap = t.n.length - t.cov; if (gap >= 2 && t.share < .5) strange.push([t.at, t.end]); } continue; }
-    const body = ts.filter(t => t.n.length >= 4 && !/^\d/.test(t.n) && !GLUE.test(t.n) && !PLANT.test(t.n) && !VEG.test(t.n));
-    if (body.length && !ts.some(t => t.hit && !t.hit.drop)) strange.push([body[0].at, body[body.length - 1].end]);
+    const body = ts.filter(t => t.n.length >= 4 && !(t.hit && t.hit.g === 'stop') && !/^\d/.test(t.n) && !GLUE.test(t.n) && !PLANT.test(t.n) && !VEG.test(t.n));
+    if (body.length && !ts.some(t => t.hit && !t.hit.drop && t.hit.g !== 'stop')) strange.push([body[0].at, body[body.length - 1].end]);
   }
-  const okHits = hits.filter(h => !h.drop && (!header || zone[h.i]));
+  const okHits = hits.filter(h => !h.drop && h.g !== 'stop' && h.g !== 'class' && (!bounded || zone[h.i]));
+  const inList = (from, to) => !bounded || toks.some((t, i) => t.at < to && t.end > from && (zone[i] || t.head));
   const top = Object.entries(langs).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]);
   return { text, finds: out.map(h => ({ at: h.at, end: h.end, group: h.g, name: h.name || lex.name(h.c), e: h.e, raw: text.slice(h.at, h.end).replace(/\s*\n\s*/g, h.ns ? '' : ' '), neg: !!h.neg, trace: !!h.trace, plant: !!h.plant, halal: !!h.halal, out: !!h.out, maybe: !!h.maybe || h.g === 'maybe', like: h.like, was: h.was })),
-    header, share: total ? known / total : 0, total: Math.round(total), count: okHits.length, unknown, strange, langs: top, vegClaim: veg.length > 0 && veg.every(Boolean), halalClaim };
+    header, inList, share: total ? known / total : 0, total: Math.round(total), count: okHits.length, unknown, strange, langs: top, vegClaim: veg.length > 0 && veg.every(Boolean), halalClaim };
 }

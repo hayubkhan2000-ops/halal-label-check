@@ -1,7 +1,7 @@
 // Online check with the person's own AI key. The key stays on this phone and goes only to the chosen provider.
 export const PROVIDERS = {
-  claude: { label: 'Claude (Anthropic)', host: 'api.anthropic.com', keyUrl: 'https://platform.claude.com/settings/keys', models: [['claude-sonnet-5-6', 'Sonnet 5.6'], ['claude-haiku-5-5', 'Haiku 5.5, cheaper'], ['claude-opus-5-6', 'Opus 5.6, strongest']] },
-  gemini: { label: 'Gemini (Google)', host: 'generativelanguage.googleapis.com', keyUrl: 'https://aistudio.google.com/apikey', models: [['gemini-3.8-flash', 'Gemini 3.8 Flash']] },
+  claude: { label: 'Claude (Anthropic)', host: 'api.anthropic.com', keyUrl: 'https://platform.claude.com/settings/keys', models: [['claude-haiku-5-5', 'Haiku 5.5, cheapest'], ['claude-sonnet-5-6', 'Sonnet 5.6, reads better'], ['claude-opus-5-6', 'Opus 5.6, strongest']] },
+  gemini: { label: 'Gemini (Google)', host: 'generativelanguage.googleapis.com', keyUrl: 'https://aistudio.google.com/apikey', models: [['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.5-flash', 'Gemini 3.5 Flash']] },
 };
 const RULES = `You check food labels for a Muslim shopper. You get a photo of a label, the text an offline reader took from it, and what a built-in list already flagged.
 
@@ -33,6 +33,7 @@ const explain = (status, body, provider) => {
   if (status === 401 || status === 403 || /api key/i.test(msg)) return `${h} did not accept this key. Check it in Settings.`;
   if (status === 429) return `${h} says you have reached its limit. Wait a minute, or check your plan with them.`;
   if (/credit|billing|balance/i.test(msg)) return `${h} says the account has no credit. Add credit on their site.`;
+  if (status === 404 || /model/i.test(msg) && /not found|not exist|unsupported/i.test(msg)) return 'This model is not available for your key. Choose another model in Settings.';
   if (/web search/i.test(msg)) return 'Web search is switched off for this key. Turn it on in the Claude Console under Capabilities.';
   if (status >= 500) return `${h} is busy right now. Try again in a minute.`;
   return `${h} could not do this check. ${msg}`.trim();
@@ -74,6 +75,9 @@ export async function research({ provider, model, key, photo, text, flagged, sig
   return a;
 }
 export async function testKey({ provider, model, key }) {
+  if (provider === 'claude') { // ask the service whether this model can search the web
+    let m = null; try { const r = await fetch('https://api.anthropic.com/v1/models/' + model, { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } }); if (r.ok) m = await r.json(); } catch {}
+    if (m?.capabilities?.server_tools?.web_search?.supported === false) throw new AIError('This model cannot search the web. Choose another model.'); }
   if (provider === 'claude') await post('https://api.anthropic.com/v1/messages', { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, { model, max_tokens: 8, messages: [{ role: 'user', content: 'Say OK' }] }, provider);
   else await post('https://generativelanguage.googleapis.com/v1beta/interactions', { 'x-goog-api-key': key }, { model, input: 'Say OK' }, provider);
   return true;

@@ -1,5 +1,5 @@
 // Keeps the whole app on the phone. Label readers live in their own cache so updates never delete them.
-const V = 'app-2c689ec7f4', READERS = 'readers-v1';
+const V = 'app-a39de5a38f', READERS = 'readers-v1';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'match.js', 'rules.js', 'ai.js', 'store.js', 'layout.js', 'ocr-worker.js', 'heap.js', 'lexicon.json', 'manifest.webmanifest', 'ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'barlow-600.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil((async () => { const c = await caches.open(V); await Promise.all(SHELL.map(async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u); await c.put(u, r); })); await self.skipWaiting(); })()));
 self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('app-') && k !== V) await caches.delete(k); await self.clients.claim(); })()));
