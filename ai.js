@@ -1,7 +1,7 @@
 // Online check with the person's own AI key. The key stays on this phone and goes only to the chosen provider.
 export const PROVIDERS = {
-  claude: { label: 'Claude (Anthropic)', host: 'api.anthropic.com', keyUrl: 'https://platform.claude.com/settings/keys', models: [['claude-haiku-5-5', 'Haiku 5.5, cheapest'], ['claude-sonnet-5-6', 'Sonnet 5.6, reads better'], ['claude-opus-5-6', 'Opus 5.6, strongest']] },
-  gemini: { label: 'Gemini (Google)', host: 'generativelanguage.googleapis.com', keyUrl: 'https://aistudio.google.com/apikey', models: [['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.5-flash', 'Gemini 3.5 Flash']] },
+  claude: { label: 'Claude (Anthropic)', company: 'Anthropic', privacy: 'https://www.anthropic.com/legal/privacy', host: 'api.anthropic.com', keyUrl: 'https://platform.claude.com/settings/keys', models: [['claude-haiku-5-5', 'Haiku 5.5, cheapest'], ['claude-sonnet-5-6', 'Sonnet 5.6, reads better'], ['claude-opus-5-6', 'Opus 5.6, strongest']] },
+  gemini: { label: 'Gemini (Google)', company: 'Google', privacy: 'https://policies.google.com/privacy', host: 'generativelanguage.googleapis.com', keyUrl: 'https://aistudio.google.com/apikey', models: [['gemini-3.8-flash', 'Gemini 3.8 Flash'], ['gemini-3.5-flash', 'Gemini 3.5 Flash']] },
 };
 const RULES = `You check food labels for a Muslim shopper. You get a photo of a label, the text an offline reader took from it, and what a built-in list already flagged.
 

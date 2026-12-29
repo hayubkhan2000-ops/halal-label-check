@@ -1,4 +1,4 @@
-# Halal Label Check
+# Halabel, by Hayub Studios
 
 Photograph an ingredient list and see what each school of thought says. Works without internet once the label readers are downloaded.
 
@@ -15,7 +15,7 @@ Photograph an ingredient list and see what each school of thought says. Works wi
 
 5. Open that address in **Safari**. Press the three dots next to the address bar, then **Share**. On an older layout the Share button is in the bottom bar.
 6. Scroll down, press **Add to Home Screen**, keep **Open as Web App** on, press **Add**.
-7. Open **Label Check** from the Home Screen, on Wi-Fi, and press **Download all languages** (79 MB). Do this from the icon, not in Safari: the two keep separate storage.
+7. Open **Halabel** from the Home Screen, on Wi-Fi, and press **Download all languages** (79 MB). Do this from the icon, not in Safari: the two keep separate storage.
 
 ## Update it later
 
@@ -31,4 +31,4 @@ The page is public but holds no personal data. Photos, past checks and your AI k
 
 ## Credits
 
-Ingredient names from the Open Food Facts taxonomies (Open Database License), extended by hand. Text reading by PaddleOCR PP-OCRv5 models (Apache 2.0) through ONNX Runtime Web (MIT). Lettering: Barlow Condensed (SIL Open Font License).
+Ingredient names from the [Open Food Facts](https://world.openfoodfacts.org) taxonomies, extended by hand. The extended list, `lexicon.json`, is available under the same [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Text reading by PaddleOCR PP-OCRv5 models (Apache 2.0) through ONNX Runtime Web (MIT). Lettering: Barlow Condensed (SIL Open Font License).
