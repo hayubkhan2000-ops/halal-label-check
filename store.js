@@ -13,7 +13,7 @@ export const PACKS = [
   { id: 'east', name: 'Chinese, Japanese, Korean', eg: '中文、日本語、한국어', packs: ['cjk', 'korean'], files: ['cjk.onnx', 'cjk.txt', 'korean.onnx', 'korean.txt'], mb: 28.8 },
   { id: 'other', name: 'Cyrillic, Greek, Thai, Hindi', eg: 'Русский, Ελληνικά, ไทย, हिन्दी', packs: ['cyrillic', 'el', 'th', 'devanagari'], files: ['cyrillic.onnx', 'cyrillic.txt', 'el.onnx', 'el.txt', 'th.onnx', 'th.txt', 'devanagari.onnx', 'devanagari.txt'], mb: 30.4 },
 ];
-const url = f => new URL('./models/' + f, document.baseURI).href;
+const url = f => new URL('./' + f, document.baseURI).href;
 export async function have() { if (!('caches' in window)) return new Set(); const c = await caches.open(CACHE), out = new Set(); for (const p of PACKS) { let ok = true; for (const f of p.files) if (!(await c.match(url(f)))) { ok = false; break; } if (ok) out.add(p.id); } return out; }
 export async function fetchPacks(ids, onProgress) {
   const c = await caches.open(CACHE), files = PACKS.filter(p => ids.includes(p.id)).flatMap(p => p.files), total = PACKS.filter(p => ids.includes(p.id)).reduce((a, p) => a + p.mb * MB, 0); let done = 0;

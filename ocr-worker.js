@@ -1,12 +1,12 @@
 // On-device text reader: PP-OCRv5 detection + per-script recognition, run with ONNX Runtime (WebAssembly).
 import { heapMB } from './heap.js'; // must load before the runtime
-import * as ort from './vendor/ort.wasm.min.mjs';
-ort.env.wasm.wasmPaths = new URL('./vendor/', import.meta.url).href;
+import * as ort from './ort.wasm.min.mjs';
+ort.env.wasm.wasmPaths = new URL('./', import.meta.url).href;
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.proxy = false;
 ort.env.logLevel = 'error';
 
-const MODEL = n => new URL(`./models/${n}`, import.meta.url).href;
+const MODEL = n => new URL(`./${n}`, import.meta.url).href;
 const sessions = new Map();   // name -> session, in least-recently-used order
 const dicts = new Map();
 const MAX_LIVE = 3;
